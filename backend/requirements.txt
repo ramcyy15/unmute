@@ -1,0 +1,11 @@
+mediapipe>=1.5
+opencv-python>=5.1
+numpy>=2.0
+requests>=2.32
+tqdm>=4.66
+torch>=2.16
+google-genai>=3.12
+edge-tts>=7.4
+sounddevice>=0.5
+soundfile>=0.14
+pyttsx3>=2.99

@@ -1,0 +1,14 @@
+{
+  "dataset": "popsign_v2_1",
+  "category": "game",
+  "note": "Sign names are PopSign v2.1 folder names. 'none' is the NO_SIGN class and is not downloaded; it is built from idle frames and our own recordings.",
+  "signs": [
+    "hello", "bye", "yes", "no", "please", "thankyou",
+    "help", "slow", "wait", "stop", "more", "finish", "not",
+    "hear", "see", "say", "talk", "think", "same", "good",
+    "what", "where", "who", "why", "how", "when",
+    "later", "now", "today", "tomorrow",
+    "teacher", "work", "tired", "sick",
+    "wantto", "needneedto", "letme"
+  ]
+}
