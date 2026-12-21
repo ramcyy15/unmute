@@ -9,3 +9,4 @@ edge-tts>=7.4
 sounddevice>=0.5
 soundfile>=0.14
 pyttsx3>=2.99
+ai-edge-litert>=2.5

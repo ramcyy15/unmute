@@ -2,8 +2,8 @@
 
 How a sentence is formed:
   1. Every frame goes through MediaPipe Holistic (landmarks.py).
-  2. A few times per frame-batch, the last ~1.07 s of frames is resampled to 32 frames
-     (the model was trained on 30 fps clips; the live camera may run slower) and classified.
+  2. Several times a second, the last ~1-1.5 s of frames goes to the chosen classifier
+     (classifiers.py: our model or the Kaggle 1st-place model).
   3. A sign is accepted only after it wins several evaluations in a row with enough
      confidence. The same sign is not repeated until something else is seen in between.
   4. When the hands rest (NO_SIGN or no hands) for `pause_s`, the buffered glosses are
@@ -17,18 +17,12 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Callable
 
 import numpy as np
-import torch
 
-from .features import WINDOW, resample, to_features
-from .landmarks import ROOT, create_landmarker, frame_to_points, hand_present
-from .model import load_checkpoint
-
-NONE = "none"
-WINDOW_S = WINDOW / 30.0  # training clips were 30 fps
+from .classifiers import NONE, make_classifier
+from .landmarks import create_landmarker, frame_to_both, hand_present
 
 
 @dataclass
@@ -53,7 +47,7 @@ class State:
 
 
 class SignRecognizer:
-    def __init__(self, model_path: Path = ROOT / "models" / "sign_classifier.pt",
+    def __init__(self, model: str = "kaggle",
                  config: RecognizerConfig | None = None,
                  on_sentence: Callable[[list[str]], None] | None = None,
                  on_glosses: Callable[[list[str]], None] | None = None):
@@ -61,12 +55,11 @@ class SignRecognizer:
         sign is added, so the caller can start preparing the speech before the pause ends."""
         self.cfg = config or RecognizerConfig()
         self.on_glosses = on_glosses
-        self.model, self.labels, _ = load_checkpoint(model_path)
-        torch.set_num_threads(2)
+        self.classifier = make_classifier(model)  # "ours", "kaggle" or "kaggle-all" (classifiers.py)
         self.landmarker = create_landmarker()
         self.on_sentence = on_sentence
         self.state = State()
-        self._frames: deque[tuple[float, np.ndarray]] = deque()
+        self._frames: deque[tuple[float, np.ndarray, np.ndarray]] = deque()
         self._t0 = time.monotonic()
         self._last_eval = 0.0
         self._streak_label, self._streak = NONE, 0
@@ -94,13 +87,13 @@ class SignRecognizer:
     # ------------------------------------------------------------------ frames
     def process(self, frame_bgr: np.ndarray) -> State:
         now = time.monotonic()
-        points = frame_to_points(self.landmarker, frame_bgr, int((now - self._t0) * 1000))
+        points, kaggle = frame_to_both(self.landmarker, frame_bgr, int((now - self._t0) * 1000))
         with self._lock:
             self._fps_times.append(now)
             if len(self._fps_times) > 1:
                 self.state.fps = (len(self._fps_times) - 1) / (self._fps_times[-1] - self._fps_times[0])
-            self._frames.append((now, points))
-            while self._frames and now - self._frames[0][0] > WINDOW_S * 1.5:
+            self._frames.append((now, points, kaggle))
+            while self._frames and now - self._frames[0][0] > self.classifier.window_s * 1.5:
                 self._frames.popleft()
             self.state.hands_visible = bool(hand_present(points[None])[0])
 
@@ -114,31 +107,17 @@ class SignRecognizer:
                 self._flush()
             return self.state
 
-    def _window(self, now: float) -> np.ndarray | None:
-        recent = [(t, p) for t, p in self._frames if now - t <= WINDOW_S]
-        if len(recent) < 4:
-            return None
-        frames = np.stack([p for _, p in recent])
-        span = recent[-1][0] - recent[0][0]
-        # Resample by time so the window always covers ~WINDOW_S seconds at 30 fps.
-        n = max(2, int(round(span / WINDOW_S * WINDOW)))
-        frames = resample(frames, n)
-        if n < WINDOW:  # not enough history yet: pad the start with "nothing detected"
-            pad = np.full((WINDOW - n, *frames.shape[1:]), np.nan, np.float32)
-            frames = np.concatenate([pad, frames])
-        return frames[-WINDOW:]
-
     def _evaluate(self, now: float) -> None:
-        win = self._window(now)
-        if win is None:
+        recent = [f for f in self._frames if now - f[0] <= self.classifier.window_s]
+        if len(recent) < 4:
             return
-        if hand_present(win[-8:]).sum() == 0:
+        if hand_present(np.stack([p for _, p, _ in recent[-8:]])).sum() == 0:
             label, prob = NONE, 1.0
         else:
-            with torch.no_grad():
-                probs = torch.softmax(self.model(torch.from_numpy(to_features(win))[None]), dim=1)[0].numpy()
-            i = int(probs.argmax())
-            label, prob = self.labels[i], float(probs[i])
+            out = self.classifier.classify(recent)
+            if out is None:
+                return
+            label, prob = out
         self.state.top_label, self.state.top_prob = label, prob
 
         if label != NONE and prob >= self.cfg.threshold:
@@ -155,8 +134,10 @@ class SignRecognizer:
                 elif self.on_glosses:
                     self.on_glosses(list(self.state.glosses))  # must be quick (e.g. Speaker.prepare)
         else:
-            if self.state.hands_visible and label != NONE:
-                self._last_activity = now  # still moving, just not sure yet
+            # Unsure but hands visible: still mid-sign, unless the model is very unsure (hands resting).
+            # (The Kaggle model has no NO_SIGN class, so resting hands still get some label.)
+            if self.state.hands_visible and label != NONE and prob >= self.cfg.threshold * 0.6:
+                self._last_activity = now
             self._streak_label, self._streak = NONE, 0
             if label == NONE:
                 self._last_emitted = NONE  # allow the same sign again after a rest

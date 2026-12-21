@@ -9,6 +9,8 @@ Keys in the window:
 Usage:
   python backend/scripts/live.py
   python backend/scripts/live.py --camera 1 --threshold 0.7
+  python backend/scripts/live.py --model ours        # our own PopSign v2.1 model (37 signs)
+  python backend/scripts/live.py --model kaggle-all  # Kaggle model, all 250 signs
 """
 from __future__ import annotations
 
@@ -32,6 +34,7 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--camera", type=int, default=0)
     p.add_argument("--threshold", type=float, default=0.6)
+    p.add_argument("--model", choices=["kaggle", "kaggle-all", "ours"], default="kaggle")
     args = p.parse_args()
 
     speaker = Speaker()
@@ -45,11 +48,12 @@ def main() -> int:
         last["info"] = "(muted)" if muted["on"] else f"voice after {r.get('wait_ms')} ms"
         print(r)
 
-    rec = SignRecognizer(config=RecognizerConfig(threshold=args.threshold),
+    rec = SignRecognizer(model=args.model, config=RecognizerConfig(threshold=args.threshold),
                          on_sentence=on_sentence, on_glosses=speaker.prepare)
     cap = cv2.VideoCapture(args.camera, cv2.CAP_DSHOW)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+    print("Model:", args.model, f"({len(rec.classifier.labels) - 1} signs)")
     print("Output:", speaker.out.mode)
     print("SPACE = Push-to-Sign, C = clear, M = mute, Q = quit")
     try:
@@ -72,7 +76,7 @@ def main() -> int:
             cv2.rectangle(view, (0, h - 44), (w, h), (20, 20, 20), -1)
             cv2.putText(view, f"said: {last['sentence']}  {last['info']}", (12, h - 15),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 255, 255), 2)
-            cv2.imshow("Unmute - live test", view)
+            cv2.imshow(f"Unmute - live test ({args.model})", view)
             key = cv2.waitKey(1) & 0xFF
             if key in (ord("q"), 27):
                 break

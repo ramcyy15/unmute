@@ -86,14 +86,37 @@ XY_UNITS = "height"
 def frame_to_points(landmarker, frame_bgr: np.ndarray, timestamp_ms: int) -> np.ndarray:
     """Run Holistic on one BGR frame. Returns (N_POINTS, 3) float32, NaN where not detected.
     x is in units of the image height (see XY_UNITS)."""
+    return frame_to_both(landmarker, frame_bgr, timestamp_ms)[0]
+
+
+def _raw(points, n: int) -> np.ndarray:
+    a = np.full((n, 3), np.nan, np.float32)
+    if points:
+        a[:] = [(p.x, p.y, p.z) for p in points[:n]]
+    return a
+
+
+def kaggle_points(result) -> np.ndarray:
+    """(543, 3) in the Kaggle ASL Signs layout: face 468, left hand 21, pose 33, right hand 21;
+    raw MediaPipe fractions of the image, NaN where not detected."""
+    return np.concatenate([_raw(result.face_landmarks, 468), _raw(result.left_hand_landmarks, 21),
+                           _raw(result.pose_landmarks, 33), _raw(result.right_hand_landmarks, 21)])
+
+
+def frame_to_both(landmarker, frame_bgr: np.ndarray, timestamp_ms: int) -> tuple[np.ndarray, np.ndarray]:
+    """One Holistic pass -> (our N_POINTS layout, Kaggle 543 layout)."""
     rgb = cv2.cvtColor(resize_frame(frame_bgr), cv2.COLOR_BGR2RGB)
     result = landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), timestamp_ms)
+    return _ours(result, rgb.shape[1] / rgb.shape[0]), kaggle_points(result)
+
+
+def _ours(result, aspect: float) -> np.ndarray:
     out = np.full((N_POINTS, 3), np.nan, dtype=np.float32)
     _fill(out, SLICES["pose"], result.pose_landmarks)
     _fill(out, SLICES["left_hand"], result.left_hand_landmarks)
     _fill(out, SLICES["right_hand"], result.right_hand_landmarks)
     _fill(out, SLICES["face"], result.face_landmarks, FACE_IDX)
-    out[:, 0] *= rgb.shape[1] / rgb.shape[0]
+    out[:, 0] *= aspect
     return out
 
 

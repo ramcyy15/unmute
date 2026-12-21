@@ -58,6 +58,10 @@ DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 GLOSS_WORDS = {  # PopSign folder names -> readable gloss
     "thankyou": "THANK-YOU", "wantto": "WANT-TO", "needneedto": "NEED-TO", "letme": "LET-ME", "none": "",
+    # Kaggle ASL Signs model names
+    "haveto": "HAVE-TO", "minemy": "MY", "weus": "WE", "hesheit": "HE/SHE", "callonphone": "CALL-ON-PHONE",
+    "glasswindow": "WINDOW", "frenchfries": "FRENCH-FRIES", "icecream": "ICE-CREAM", "owie": "OUCH",
+    "shhh": "SHH", "yourself": "YOURSELF",
 }
 
 SYSTEM_PROMPT = """You turn ASL glosses into one short, natural spoken English sentence.
@@ -92,6 +96,12 @@ PHRASEBOOK = {
     ("teacher", "help"): "Teacher, can you help me?",
     ("letme", "say"): "Let me say something.",
     ("finish", "bye"): "That's all from me. Bye!",
+    # Practice sentences in the sign guide (Kaggle model signs)
+    ("hello", "fine"): "Hi, I'm fine.",
+    ("yesterday", "sick"): "I was sick yesterday.",
+    ("tomorrow", "home", "stay"): "I'll stay home tomorrow.",
+    ("hungry", "later"): "I'm hungry, can we continue later?",
+    ("like", "same"): "I like that too.",
 }
 
 

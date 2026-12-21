@@ -5,6 +5,7 @@ combinations go to Gemini (whose free tier can take several seconds to reply).
 
     python backend/scripts/make_phrasebook.py            # writes backend/phrasebook.json
     python backend/scripts/make_phrasebook.py --count 300
+    python backend/scripts/make_phrasebook.py --vocab kaggle   # Kaggle model signs, merged in
 """
 import argparse
 import json
@@ -36,6 +37,7 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--count", type=int, default=250)
     p.add_argument("--model", default=DEFAULT_GEMINI_MODEL)
+    p.add_argument("--vocab", choices=["ours", "kaggle"], default="ours")
     args = p.parse_args()
 
     import os
@@ -48,7 +50,10 @@ def main() -> int:
         print("Set GEMINI_API_KEY in .env first.")
         return 1
 
-    vocab = json.loads((ROOT / "backend" / "vocab.json").read_text())["signs"]
+    if args.vocab == "kaggle":
+        from unmute.classifiers import KAGGLE_CONVERSATION as vocab
+    else:
+        vocab = json.loads((ROOT / "backend" / "vocab.json").read_text())["signs"]
     signs = "\n".join(f"- {g}  ({' '.join(readable([g]))})" for g in vocab)
     client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=300_000))
     print(f"Asking {args.model} for {args.count} entries...")
@@ -60,17 +65,19 @@ def main() -> int:
     )
     entries = json.loads(resp.text)
 
-    known, book, dropped = set(vocab), {}, 0
+    known, dropped = set(vocab), 0
+    book = json.loads(PHRASEBOOK_FILE.read_text(encoding="utf-8")) if PHRASEBOOK_FILE.exists() else {}
+    before = len(book)
     for e in entries:
         g = [x.strip().lower() for x in e.get("glosses", [])]
         s = (e.get("sentence") or "").strip()
         if g and s and all(x in known for x in g):
-            book[" ".join(g)] = s
+            book.setdefault(" ".join(g), s)  # keep entries that already exist (some were fixed by hand)
         else:
             dropped += 1
     PHRASEBOOK_FILE.write_text(json.dumps(dict(sorted(book.items())), indent=1), encoding="utf-8")
-    print(f"Wrote {PHRASEBOOK_FILE} with {len(book)} entries ({dropped} unusable dropped)")
-    for k in list(book)[:12]:
+    print(f"Wrote {PHRASEBOOK_FILE}: {len(book)} entries ({len(book) - before} new, {dropped} unusable dropped)")
+    for k in [k for k in book if len(k.split()) > 1][:12]:
         print(f"  {k:28s} -> {book[k]}")
     return 0
 

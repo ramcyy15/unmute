@@ -2,7 +2,7 @@
 
 Reads   data/landmarks/<dataset>/index.csv and the .npz files it lists
 Writes  models/sign_classifier.pt   (best model on the val split)
-        models/train_report.txt     (per-sign accuracy and most-confused pairs on the test split)
+        models/sign_classifier_report.txt  (per-sign accuracy and most-confused pairs on the test split)
 
 Each clip is cropped to the part where hands are visible (the sign itself). The idle
 frames before and after the sign, plus windows that only catch the start or end of
@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from unmute.features import FEATURE_DIM, WINDOW, fit_window, mirror, resample, to_features  # noqa: E402
 from unmute.landmarks import XY_UNITS, hand_present  # noqa: E402
-from unmute.model import SignClassifier, save_checkpoint  # noqa: E402
+from unmute.model import ARCHS, SignClassifier, save_checkpoint  # noqa: E402
 
 NONE = "none"
 PAD = 4  # frames kept around the hand-visible part of a clip
@@ -171,6 +171,7 @@ def main() -> int:
     p.add_argument("--batch", type=int, default=64)
     p.add_argument("--lr", type=float, default=2e-3)
     p.add_argument("--hidden", type=int, default=192)
+    p.add_argument("--arch", choices=ARCHS, default="conv_gru")
     p.add_argument("--min-hand-ratio", type=float, default=0.08)
     p.add_argument("--none-ratio", type=float, default=2.0, help="NO_SIGN samples relative to an average sign")
     p.add_argument("--seed", type=int, default=0)
@@ -197,11 +198,11 @@ def main() -> int:
     val_dl = DataLoader(val_ds, batch_size=256)
     test_dl = DataLoader(test_ds, batch_size=256)
 
-    model = SignClassifier(FEATURE_DIM, len(labels), hidden=args.hidden)
+    model = SignClassifier(FEATURE_DIM, len(labels), hidden=args.hidden, arch=args.arch)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.05)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.epochs * len(train_dl))
     loss_fn = nn.CrossEntropyLoss(label_smoothing=0.1)
-    config = {"feature_dim": FEATURE_DIM, "hidden": args.hidden, "window": WINDOW, "dataset": vocab["dataset"]}
+    config = {"feature_dim": FEATURE_DIM, "hidden": args.hidden, "arch": args.arch, "window": WINDOW, "dataset": vocab["dataset"]}
 
     best = -1.0
     for epoch in range(1, args.epochs + 1):
@@ -228,7 +229,7 @@ def main() -> int:
     model, labels, _ = load_checkpoint(args.out)
     test_acc, conf = evaluate(model, test_dl, len(labels))
     text = f"Best val acc {best:.1%}\nTest acc {test_acc:.1%} ({conf.sum()} windows, unseen signers)\n\n" + report(conf, labels)
-    (args.out.parent / "train_report.txt").write_text(text)
+    args.out.with_name(args.out.stem + "_report.txt").write_text(text)
     print("\n" + text)
     return 0
 
