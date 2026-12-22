@@ -1,0 +1,76 @@
+/* Unmute theme: Context/UI-DESIGN.MD (yellow / white / black, flat, airy) as shadcn tokens. */
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
+
+  --color-canvas: #F7F7F5;          /* backdrop */
+  --color-background: #F7F7F5;
+  --color-card: #FFFFFF;            /* primary surface */
+  --color-card-foreground: #0A0A0A;
+  --color-muted: #F2F2EE;           /* recessed surface: sidebar, inputs */
+  --color-muted-foreground: #525252;
+  --color-foreground: #0A0A0A;
+  --color-primary: #FACC15;         /* signal yellow */
+  --color-primary-hover: #EAB308;
+  --color-primary-foreground: #0A0A0A; /* always black on yellow */
+  --color-secondary: #FFFFFF;
+  --color-secondary-foreground: #0A0A0A;
+  --color-border: #E5E5E0;
+  --color-input: #E5E5E0;
+  --color-ring: #0A0A0A;
+  --color-destructive: #DC2626;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-float: 0 12px 32px rgba(10, 10, 10, 0.08);
+
+  /* Welcome screen entrance */
+  --animate-logo-in: logo-in 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-rise-in: rise-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* App */
+  --animate-fade-in: fade-in 220ms ease-out both;
+  --animate-dialog-in: dialog-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pop: pop 180ms ease-out both;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.9); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes logo-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.86); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@layer base {
+  * { border-color: var(--color-border); }
+  html, body, #root { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+}
