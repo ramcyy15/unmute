@@ -4,6 +4,8 @@
 
 **Hackathon Track:** **AI for Social Good** _(Secondary fit: Open Innovation / AI + Education)_
 
+**Sign language:** American Sign Language (ASL)
+
 ---
 
 ## 1. The Problem
@@ -14,52 +16,78 @@ While **Voice-to-Text** captioning tools exist for hearing people speaking to De
 
 ## 2. The Solution
 
-**SignMod** is a desktop application that acts like a **system-wide virtual microphone** (similar to Voicemod). Instead of transforming a spoken voice into another voice, it watches the user sign through their webcam, translates the signs into natural spoken language in real time, and pipes the generated voice directly into a virtual audio device (`VB-CABLE`).
+**Unmute** is a desktop application that acts like a **system-wide virtual microphone** (similar to Voicemod). Instead of transforming a spoken voice into another voice, it watches the user sign through their webcam, translates the signs into natural spoken language in real time, and plays the generated voice into the call.
 
-Any Windows application that accepts a microphone—Zoom, Discord, Google Meet, OBS, or games—can select SignMod's virtual mic as its input device with **zero plugins or third-party integrations**.
+- **With VB-CABLE installed:** the voice goes into `CABLE Input`, and any Windows app that accepts a microphone (Zoom, Discord, Google Meet, OBS, games) selects `CABLE Output` as its mic, with **zero plugins or integrations**. Unmute detects the cable automatically.
+- **Without VB-CABLE ("speaker mode", the current default on the dev laptop):** the voice plays through the speakers and the laptop's real microphone picks it up. This needs no install, but quality is lower. Installing VB-CABLE for the demo video is recommended.
 
 ## 3. Target Users & Impact
 
 - **Deaf and Hard-of-Hearing Users:** Join voice calls, online classrooms, and gaming lobbies without relying on slow text chat or hiring a human interpreter for everyday conversations.
-- **Non-Speaking Individuals:** Communicate naturally using a custom speaking voice in real time.
-- **Local Community Impact (Optional FSL Angle):** Most commercial sign language AI models focus almost exclusively on American Sign Language (ASL). Designing SignMod to support **Filipino Sign Language (FSL)**—or customizable phrase sets—bridges a major accessibility gap for local communities.
+- **Non-Speaking Individuals:** Communicate naturally using a chosen speaking voice in real time.
+- **Future (FSL angle):** Most sign language AI focuses on ASL. The pipeline is language-agnostic (landmarks → classifier), so Filipino Sign Language (FSL) support is a future-work item, not part of the hackathon build.
 
 ## 4. Why It Stands Out (Differentiation)
 
 - **OS-Level Virtual Microphone, Not Just a Web Demo:** Moves sign language translation out of a standalone browser tab and directly into the software people already use.
-- **Phrase-to-Sentence Intelligence (Not Just A-B-C Fingerspelling):** Uses an LLM to smooth raw sign glosses (e.g., `"HOSPITAL WHERE"`) into natural, polite spoken sentences (`"Excuse me, where is the nearest hospital?"`).
-- **Intentional Input Controls:** Includes a **"Push-to-Sign"** hotkey/toggle and a **"Hear Myself"** preview toggle so everyday hand movements (like adjusting glasses or scratching your head) don't accidentally speak into a live call.
-- **Accessible & Local-First:** Built with free, open-source tools and lightweight landmark tracking so it runs smoothly on a standard laptop webcam without heavy cloud video streaming.
+- **Phrase-to-Sentence Intelligence (Not Just A-B-C Fingerspelling):** An LLM turns raw sign glosses (e.g., `NOT HEAR`) into natural, polite spoken sentences ("Sorry, I can't hear you.").
+- **Intentional Input Controls:** A **Push-to-Sign** toggle means nothing is recognized while it is off, so everyday hand movements can't speak into a live call. Lowering the hands ends a sentence.
+- **Low latency:** Common phrases are pre-written and their audio is cached, so they play the moment the user stops signing.
+- **Local-first recognition:** Landmark tracking and sign recognition run on the laptop CPU. No video leaves the machine; only the recognized words go to the LLM.
+
+### Compared with Google DeepMind SL2T (Aug 2026)
+Google's SL2T translates continuous ASL to **text** in Gboard / Live Transcribe, **only on Pixel 11**, server-side, with no public weights or API. It uses the same landmark-based approach (MediaPipe Holistic → model). Unmute is complementary: it **speaks** for the user, on **any Windows laptop**, inside **any call app**. Honest limitation: SL2T handles full sentences; Unmute handles a focused vocabulary (~71 signs).
 
 ---
 
-## 5. System Architecture & AI Pipeline
-
-SignMod stacks **three distinct AI/ML layers** into a low-latency desktop pipeline:
-
-1. **Computer Vision Layer (`MediaPipe Hands / Holistic`):**
-   - Captures real-time webcam frames via OpenCV and extracts 2D/3D hand, pose, and facial landmark coordinates locally at high FPS.
-2. **Sign Recognition Layer (`PyTorch` / `scikit-learn`):**
-   - A lightweight classifier trained on landmark sequences (e.g., MLP/LSTM) recognizes core conversational signs and phrases and outputs raw **glosses** (keywords).
-3. **NLP Smoothing & Speech Synthesis (`LLM API` + `Neural TTS`):**
-   - An LLM converts raw gloss sequences into natural, grammatically correct spoken sentences.
-   - A fast Text-to-Speech (TTS) engine generates the audio waveform using a user-selected voice profile.
-4. **Virtual Audio Routing (`sounddevice` / `PyAudio` + `VB-CABLE`):**
-   - The desktop app streams the generated audio directly into **`CABLE Input`**.
-   - **`CABLE Output`** exposes that audio to Windows as a standard microphone selectable inside Discord, Zoom, Google Meet, etc.
+## 5. System Architecture & AI Pipeline (as built)
 
 ```text
-Webcam (OpenCV)
+Webcam (OpenCV, mirrored like a selfie)
    ↓
-MediaPipe Holistic / Hands (Real-time landmarks)
+MediaPipe Holistic (Tasks API, CPU, ~10–20 fps) → body, hand and face landmarks
    ↓
-Custom Sign Classifier (PyTorch / scikit-learn) → Raw Glosses
+Sign classifier (sliding window of the last ~1.5 s, several times a second)
+   • default: Kaggle "ASL Signs" 1st-place model (TFLite, MIT), limited to 71 conversation signs
+   • option:  our own model (PyTorch Conv1D + BiGRU, PopSign v2.1, 37 signs + NO_SIGN)
    ↓
-LLM Sentence Smoothing → Natural Spoken Sentence
+Stability + Push-to-Sign + pause detection → gloss buffer (e.g. NOT HEAR)
    ↓
-Neural TTS Engine → Audio Stream (WAV / NumPy array)
+Sentence: pre-written phrasebook (instant) → else Gemini free tier (3 s cutoff) → else simple fallback
    ↓
-sounddevice → VB-CABLE Input → VB-CABLE Output (Virtual Mic)
+Voice: edge-tts neural voice (cached on disk) → offline Windows voice if edge-tts fails
+   ↓
+sounddevice → VB-CABLE Input (if installed) or speakers
    ↓
 Discord / Zoom / Google Meet
 ```
+
+1. **Computer vision:** MediaPipe Holistic extracts pose, both hands and face landmarks locally. Coordinates are converted so portrait and landscape cameras give the same numbers.
+2. **Sign recognition:** the Kaggle 1st-place model was chosen after a head-to-head test (below). Our own trained model stays available as `--model ours`.
+3. **Sentence and speech:** Gemini (`gemini-3.5-flash-lite`, free tier) smooths glosses into English. Because free-tier latency varies (1–8 s), 321 common sign combinations were pre-written once with Gemini (`backend/phrasebook.json`), and speech is prepared in the background while the user is still pausing.
+4. **Audio routing:** VB-CABLE when installed, otherwise speaker mode.
+
+## 6. Data and Models
+
+- **Dataset: PopSign ASL v2.1** (Georgia Tech, **CC BY 4.0**), recorded by Deaf signers on phones. 5,159 clips downloaded for 37 signs (100 train / 20 val / 20 test per sign), test split = signers never seen in training. Rejected: ASL Citizen (research-only license), WLASL (restrictive license).
+- **Kaggle "ASL Signs" 1st-place model** (Hoyeol Sohn; weights at huggingface.co/sign/kaggle-asl-signs-1st-place, MIT). 250 signs, mostly children's vocabulary; Unmute uses a 71-sign conversation subset.
+- **Our model:** Conv1D + BiGRU on 32-frame landmark windows, trained with mirroring, rotation, scale and speed augmentation.
+
+### Results (test clips from unseen signers)
+
+| Test | Kaggle 1st place | Our model |
+|---|---|---|
+| 22 shared signs, recorded clips | **99.1%** (likely inflated: possible signer overlap with its training data) | 93.8% |
+| Own full vocabulary | 92.1% of 250 signs | 86.5% of 37 signs + NO_SIGN |
+| Live simulation (real-time playback) | similar to ours | similar |
+
+- Our LSTM and Conv+LSTM variants scored 85.1% and 84.8%, no better than Conv+GRU: the limit is data, not architecture.
+- Fixing the portrait/landscape coordinate mismatch raised our model's simulated webcam accuracy from 37% to 87%.
+- Hard signs for every model: THINK / WHY / SICK (all at the forehead), GOOD / THANK YOU, NOW / TODAY.
+
+## 7. Honest Limitations
+
+- Focused vocabulary (~71 signs), isolated signs in sequence, not full ASL grammar or fingerspelling.
+- The Kaggle model lacks some useful signs: HELP, WHAT, TEACHER, GOOD, WORK, TIRED, TODAY, MORE, SLOW, STOP, HOW, WHEN (our model has them).
+- The team has no ASL signer; the demo is performed by hearing team members learning from dataset videos. A review by a Deaf / fluent ASL signer is recommended before submission.
+- Gemini free tier: variable latency and may use data to improve Google's products. A paid tier would fix both.
