@@ -38,7 +38,6 @@ def main() -> int:
     args = p.parse_args()
 
     speaker = Speaker()
-    speaker.warm_up()  # common phrases play instantly once cached
     muted = {"on": False}
     last = {"sentence": "", "info": ""}
 

@@ -1,8 +1,8 @@
 """Glosses -> natural sentence -> speech audio -> output device.
 
-  SentenceBuilder  Gemini (free tier) rewrites raw ASL glosses as a natural English
-                   sentence. If there is no API key, or the call is slow or fails, a
-                   small offline phrasebook is used so a live call never stalls.
+  SentenceBuilder  Gemini (free tier) writes every sentence from the raw ASL glosses.
+                   Only if Gemini is unreachable (no key, offline, rate limit, too slow)
+                   are the words spoken as they are, so a live call never stalls.
   Voice            edge-tts neural voice (online). Falls back to the built-in Windows
                    voice (pyttsx3, offline).
   AudioOut         Plays into VB-CABLE ("CABLE Input") when it is installed, otherwise
@@ -74,57 +74,13 @@ Rules:
 - Be brief and polite, like a person talking in a meeting. At most about 20 words.
 - Output only the sentence, nothing else."""
 
-PHRASEBOOK = {
-    ("hello",): "Hello!",
-    ("bye",): "Bye, everyone!",
-    ("yes",): "Yes.",
-    ("no",): "No.",
-    ("thankyou",): "Thank you!",
-    ("please",): "Please.",
-    ("help",): "Can someone help me, please?",
-    ("wait",): "Wait a moment, please.",
-    ("stop",): "Please stop.",
-    ("finish",): "I'm done.",
-    ("good",): "Good.",
-    ("same",): "Same here.",
-    ("not", "hear"): "Sorry, I can't hear you.",
-    ("wait", "please"): "Could you wait a moment, please?",
-    ("slow", "please"): "Could you go a bit slower, please?",
-    ("say", "more", "slow", "please"): "Could you say that more slowly, please?",
-    ("same", "think"): "I think the same.",
-    ("later", "talk"): "Let's talk about it later.",
-    ("teacher", "help"): "Teacher, can you help me?",
-    ("letme", "say"): "Let me say something.",
-    ("finish", "bye"): "That's all from me. Bye!",
-    # Practice sentences in the sign guide (Kaggle model signs)
-    ("hello", "fine"): "Hi, I'm fine.",
-    ("yesterday", "sick"): "I was sick yesterday.",
-    ("tomorrow", "home", "stay"): "I'll stay home tomorrow.",
-    ("hungry", "later"): "I'm hungry, can we continue later?",
-    ("like", "same"): "I like that too.",
-}
-
-
-PHRASEBOOK_FILE = ROOT / "backend" / "phrasebook.json"  # made by scripts/make_phrasebook.py
-
-
-def _load_phrasebook_file() -> None:
-    if PHRASEBOOK_FILE.exists():
-        for k, v in json.loads(PHRASEBOOK_FILE.read_text(encoding="utf-8")).items():
-            PHRASEBOOK.setdefault(tuple(k.split()), v)  # hand-written entries above win
-
-
-_load_phrasebook_file()
-
-
 def readable(glosses: list[str]) -> list[str]:
     return [GLOSS_WORDS.get(g, g.upper()) for g in glosses if GLOSS_WORDS.get(g, g)]
 
 
-def phrasebook(glosses: list[str]) -> str:
+def plain_sentence(glosses: list[str]) -> str:
+    """Emergency fallback when Gemini is unreachable: the signed words as a sentence."""
     key = tuple(g for g in glosses if g != "none")
-    if key in PHRASEBOOK:
-        return PHRASEBOOK[key]
     words = [w.replace("-", " ").lower() for w in readable(list(key))]
     if not words:
         return ""
@@ -136,8 +92,9 @@ def phrasebook(glosses: list[str]) -> str:
 @dataclass
 class SentenceBuilder:
     model: str = field(default_factory=lambda: os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL))
-    # How long a live call may wait for Gemini before the phrasebook answers instead.
-    timeout_s: float = 3.0
+    # How long a live call may wait for Gemini before the plain fallback answers instead.
+    # Sentences are prepared while the user is still signing, so most of this is hidden.
+    timeout_s: float = 5.0
     last_source: str = ""
     _client: object = None
 
@@ -165,14 +122,12 @@ class SentenceBuilder:
         return (resp.text or "").strip().strip('"')
 
     def compose(self, glosses: list[str]) -> tuple[str, str]:
-        """Returns (sentence, source). Thread-safe; exact phrasebook matches skip the API."""
+        """Returns (sentence, source). Thread-safe. Every sentence comes from Gemini."""
         glosses = [g for g in glosses if g and g != "none"]
         if not glosses:
             return "", ""
-        if tuple(glosses) in PHRASEBOOK:
-            return PHRASEBOOK[tuple(glosses)], "phrasebook"
         if self._client is None:
-            return phrasebook(glosses), "phrasebook (no GEMINI_API_KEY)"
+            return plain_sentence(glosses), "fallback (no GEMINI_API_KEY)"
         if tuple(glosses) in self._memory:
             return self._memory[tuple(glosses)], f"gemini:{self.model} (remembered)"
         try:
@@ -180,12 +135,12 @@ class SentenceBuilder:
             if text:
                 self._memory[tuple(glosses)] = text
                 return text, f"gemini:{self.model}"
-            source = "phrasebook (gemini returned nothing)"
+            source = "fallback (gemini returned nothing)"
         except FutureTimeout:
-            source = f"phrasebook (gemini slower than {self.timeout_s:g}s)"
+            source = f"fallback (gemini slower than {self.timeout_s:g}s)"
         except Exception as e:  # rate limit, offline...
-            source = f"phrasebook (gemini failed: {type(e).__name__}: {str(e)[:120]})"
-        return phrasebook(glosses), source
+            source = f"fallback (gemini failed: {type(e).__name__}: {str(e)[:120]})"
+        return plain_sentence(glosses), source
 
     def build(self, glosses: list[str]) -> str:
         text, self.last_source = self.compose(glosses)
@@ -352,9 +307,9 @@ class Speaker:
             return job
 
     def warm_up(self, sentences: list[str] | None = None) -> None:
-        """Pre-render common phrases into the disk cache in the background."""
+        """Pre-render sentences (default: the ones Gemini already wrote) in the current voice."""
         def run():
-            for text in sentences or list(PHRASEBOOK.values()):
+            for text in sentences or list(self.builder._memory.values()):
                 self.voice.render(text)
         threading.Thread(target=run, daemon=True).start()
 

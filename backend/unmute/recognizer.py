@@ -149,5 +149,10 @@ class SignRecognizer:
         if glosses and self.on_sentence:
             threading.Thread(target=self.on_sentence, args=(glosses,), daemon=True).start()
 
+    def latest_points(self) -> np.ndarray | None:
+        """Newest frame's landmarks in the Kaggle 543 layout (fractions of the image), for drawing."""
+        with self._lock:
+            return self._frames[-1][2] if self._frames else None
+
     def close(self) -> None:
         self.landmarker.close()

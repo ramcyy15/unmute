@@ -11,6 +11,9 @@ export type Settings = {
   muted: boolean;
   threshold: number;
   pause: number;
+  vcam: boolean;
+  captions: boolean;
+  overlay: boolean;
 };
 export type Status = {
   camera: boolean;
@@ -23,6 +26,8 @@ export type Status = {
   muted: boolean;
   output: string;
   model: string;
+  vcam: string | null;
+  vcam_error: string | null;
 };
 export type Frame = { jpg: string; hands: [number, number][][] };
 export type Sentence = {
@@ -35,13 +40,19 @@ export type Sentence = {
   muted: boolean;
 };
 export type GuideSign = { id: string; label: string; note: string | null; video: string | null };
-export type GuidePhrase = { signs: string[]; labels: string[]; said: string };
+export type GuidePhrase = { signs: string[]; labels: string[] };
 export type Guide = { model: string; signs: GuideSign[]; phrases: GuidePhrase[] };
+export type TutorialStep = {
+  icon: string; title: string; body: string; body_speaker?: string; body_novcam?: string;
+  goal: 'hands' | 'signing' | 'gloss' | 'sentence' | 'vcam' | 'cable' | 'setup' | null; sign?: string;
+  points?: { icon: string; text: string }[];
+};
+export type SetupItem = { id: string; name: string; need: 'required' | 'recommended'; why: string; url: string | null; ok: boolean };
 export type HistoryPoint = { t: number; confidence: number };
 export type Connection = 'starting' | 'connecting' | 'connected' | 'stopped';
 
 const STORE_KEY = 'unmute.settings';
-const SAVED_KEYS: (keyof Settings)[] = ['model', 'voice', 'output', 'monitor', 'muted', 'threshold', 'pause'];
+const SAVED_KEYS: (keyof Settings)[] = ['model', 'voice', 'output', 'monitor', 'muted', 'threshold', 'pause', 'vcam', 'captions', 'overlay'];
 const HISTORY_SECONDS = 15;
 
 export function useBackend() {
@@ -55,6 +66,8 @@ export function useBackend() {
   const [sentences, setSentences] = useState<Sentence[]>([]);
   const [history, setHistory] = useState<HistoryPoint[]>([]);
   const [guide, setGuide] = useState<Guide | null>(null);
+  const [tutorial, setTutorial] = useState<TutorialStep[]>([]);
+  const [setup, setSetup] = useState<SetupItem[]>([]);
   const [hotkey, setHotkey] = useState('Ctrl+Shift+Space');
   const [exitCode, setExitCode] = useState<number | null>(null);
 
@@ -99,6 +112,7 @@ export function useBackend() {
           setVoices(msg.voices);
           setOutputs(msg.outputs);
           setSettings(msg.settings);
+          setTutorial(msg.tutorial ?? []);
           if (!appliedSaved.current) {
             // Re-apply what the user chose last time (the backend starts with defaults).
             appliedSaved.current = true;
@@ -114,6 +128,9 @@ export function useBackend() {
         }
         case 'settings':
           setSettings(msg.settings);
+          break;
+        case 'setup':
+          setSetup(msg.items);
           break;
         case 'guide':
           setGuide({ model: msg.model, signs: msg.signs, phrases: msg.phrases });
@@ -186,12 +203,13 @@ export function useBackend() {
   }, []);
 
   return {
-    connection, exitCode, models, voices, outputs, settings, status, frame, sentences, history, guide, hotkey,
+    connection, exitCode, models, voices, outputs, settings, status, frame, sentences, history, guide, tutorial, setup, hotkey,
     send, setSetting, restart,
     toggle: () => send({ cmd: 'toggle' }),
     clearSigns: () => send({ cmd: 'clear' }),
     clearTranscript: () => setSentences([]),
     previewVoice: () => send({ cmd: 'preview_voice' }),
+    checkSetup: () => send({ cmd: 'check_setup' }),
   };
 }
 

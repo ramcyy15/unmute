@@ -28,7 +28,7 @@ See `PROJECT-CONTEXT.MD` for the product story, results and limitations. This fi
 |---|---|
 | Name | **Unmute** (not SignMod) |
 | Sign language | **ASL** (team has no ASL signer) |
-| Recognition model | **Kaggle "ASL Signs" 1st-place TFLite model** (default), our PyTorch model as `--model ours` |
+| Recognition model | **Kaggle "ASL Signs" 1st-place TFLite model** only in the app (71-sign and 250-sign vocabularies); our PyTorch model stays as `live.py --model ours` for experiments |
 | Dataset | **PopSign ASL v2.1** (CC BY 4.0) |
 | LLM | **Gemini free tier**, `gemini-3.5-flash-lite`, key in `.env` |
 | TTS | **edge-tts** (`en-US-AndrewNeural`), pyttsx3 offline fallback |
@@ -48,7 +48,7 @@ Classifier (classifiers.py): KaggleClassifier (default) | OursClassifier
    ↓
 SignRecognizer (recognizer.py): sliding window, stability, Push-to-Sign, pause → glosses
    ↓
-Speaker (speech.py): phrasebook → Gemini → fallback; edge-tts (+ disk cache); speaker / VB-CABLE
+Speaker (speech.py): Gemini writes every sentence (plain fallback only if unreachable); edge-tts (+ disk cache); speaker / VB-CABLE
 ```
 
 **Stack:** Python 3.14 (`.venv`), mediapipe 1.5, opencv 5.1, numpy 2.5, torch 2.16 (CPU), ai-edge-litert 2.5, google-genai 3.12, edge-tts 7.4, sounddevice, soundfile, pyttsx3. Dev machine: Windows 11, Ryzen 5 5500U, no GPU.
@@ -58,7 +58,9 @@ Speaker (speech.py): phrasebook → Gemini → fallback; edge-tts (+ disk cache)
 ```text
 backend/
   vocab.json                 our model's 37 PopSign signs (+ "none" = NO_SIGN)
-  phrasebook.json            321 pre-written gloss → sentence pairs (made by make_phrasebook.py)
+  practice_signs.json        sign combinations suggested in the Sign guide (no fixed sentences)
+  tutorial.json              quick tutorial steps
+  sign_notes.json            how-to notes per sign
   requirements.txt
   unmute/
     landmarks.py             MediaPipe Holistic; frame_to_both() → our 95-point layout + Kaggle 543 layout
@@ -74,8 +76,17 @@ backend/
     extract_landmarks.py     clips → landmark .npz + index.csv
     fix_aspect.py            one-time coordinate conversion for old .npz files
     train_classifier.py      train our model (--arch), writes <model>_report.txt
-    make_phrasebook.py       pre-write sentences with Gemini (--vocab ours|kaggle)
     make_sign_guide.py       data/sign_guide.html with example videos
+    server.py                WebSocket backend for the Electron app (camera + recognizer + speech)
+app/                         Electron UI (npm start = build + launch) — starts server.py itself
+  src/main.js                spawns Python, window, global hotkey Ctrl+Shift+Space
+  src/preload.js             safe bridge (events + info) to the window
+  renderer/                  React + TypeScript + Tailwind + shadcn/ui (rules: Context/UI-DESIGN.MD)
+    src/hooks/useBackend.ts  WebSocket connection, status, frames, transcript, settings
+    src/screens/             Welcome, Live, Guide (built from the backend's guide message), Settings
+    src/components/ui/       shadcn: button, card, chart, alert-dialog, hover-card, select, switch, slider
+  assets/Logo.png            app logo
+  dist/   (gitignored)       Vite build that Electron loads
 Context/                     these docs
 data/   (gitignored)         raw/ clips (~28 GB), landmarks/, tts_cache/, logs
 models/ (gitignored)         sign_classifier.pt, holistic_landmarker.task, external/kaggle_islr_1st/
@@ -85,7 +96,8 @@ models/ (gitignored)         sign_classifier.pt, holistic_landmarker.task, exter
 ## 5. How to Run
 
 ```powershell
-.\.venv\Scripts\python.exe backend\scripts\live.py                 # Kaggle model, 71 signs
+cd app; npm start                                                  # the Electron app (starts the backend)
+.\.venv\Scripts\python.exe backend\scripts\live.py                 # OpenCV test window, Kaggle model, 71 signs
 .\.venv\Scripts\python.exe backend\scripts\live.py --model ours    # our model, 37 signs
 .\.venv\Scripts\python.exe backend\scripts\live.py --model kaggle-all
 .\.venv\Scripts\python.exe backend\scripts\say.py not hear         # test speech only
@@ -98,8 +110,9 @@ Live window keys: **Space** Push-to-Sign on/off, **C** clear words, **M** mute, 
 - **Coordinates:** our 95-point layout stores x in units of the image height (`XY_UNITS = "height"`), so portrait phone clips and landscape webcams match. Training refuses .npz files without the `xy_units` marker. The Kaggle model takes raw MediaPipe fractions and is shape-robust on its own.
 - **Kaggle model has no NO_SIGN class:** "none" comes only from no hands visible; the recognizer treats very low confidence as resting hands so sentences can end.
 - **Recognizer defaults:** threshold 0.6, 3 agreeing evaluations to accept a sign, pause 0.9 s ends a sentence.
-- **Latency:** `Speaker.prepare()` runs on every new sign so speech is ready when the pause ends; `Speaker.warm_up()` caches phrasebook audio in `data/tts_cache/`.
-- **Gemini free tier** can take 1–8 s; anything over 3 s falls back to the phrasebook. Keep common demo sentences in the phrasebook (hand-written entries in `speech.py` win over `phrasebook.json`).
+- **Latency:** `Speaker.prepare()` runs on every new sign so speech is ready when the pause ends; Gemini sentences are remembered per sign combination and their audio is cached in `data/tts_cache/`.
+- **Webcam is single-app** on the user's laptop (tested Dec 23: neither DirectShow nor Media Foundation can share it with Meet). server.py's `grab_loop` keeps the real webcam and re-sends it at full frame rate (with optional captions of the spoken sentence) to **OBS Virtual Camera** via `pyvirtualcam` (OBS Studio is installed). In calls pick OBS Virtual Camera + CABLE Output. Recognition runs in `camera_loop` on the newest frame.
+- **Gemini only** (user decision, Dec 23): the pre-written phrasebook was removed. Free tier usually answers in 0.5–1 s but can take 1–8 s; over 5 s the signed words are spoken as-is (source `fallback (...)`).
 - **Background jobs stop if VS Code updates or restarts.** Extraction and download scripts resume where they left off.
 - Commit only when the user asks; the user pushes to GitHub themselves (`origin` = github.com/ramcyy15/unmute).
 
@@ -111,7 +124,7 @@ Live window keys: **Space** Push-to-Sign on/off, **C** clear words, **M** mute, 
 1. User is practising live signing (first sentence: HELLO → FINE). Tune threshold/pause from their feedback.
 2. Decide on disk cleanup: `data/raw/` (28 GB) — recommendation is to delete it but keep `data/landmarks/` (128 MB) and our model.
 3. Optional hybrid: use our model for signs Kaggle lacks (HELP, WHAT, TEACHER…).
-4. Electron UI + Python WebSocket backend; global Push-to-Sign hotkey; device picker; "Hear myself" toggle.
+4. Electron UI: done in React + shadcn per UI-DESIGN.MD (Welcome, Live, Sign guide, Settings; lucide icons, no emoji). Next: polish from user feedback, packaging into an .exe.
 5. VB-CABLE install for the demo video (strongly recommended).
 6. Devpost: demo video of a real call, honest-limits slide, credit PopSign (CC BY 4.0) and the Kaggle 1st-place model (MIT); document multi-agent use for the Vixentio Prize.
 7. Commit the current uncommitted work when the user asks.

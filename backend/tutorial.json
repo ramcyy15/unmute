@@ -1,0 +1,73 @@
+[
+  {
+    "icon": "Sparkles",
+    "title": "What is Unmute?",
+    "body": "Unmute is a voice for people who sign. It watches your hands, understands American Sign Language, and speaks for you in any call app, like a microphone that listens to your signs.",
+    "points": [
+      {
+        "icon": "Hand",
+        "text": "You sign to your webcam, one word after another."
+      },
+      {
+        "icon": "Sparkles",
+        "text": "Gemini turns the signs into a natural English sentence."
+      },
+      {
+        "icon": "Volume2",
+        "text": "A natural voice speaks it into Meet, Zoom or Discord, with captions on your video."
+      }
+    ],
+    "goal": null
+  },
+  {
+    "icon": "Package",
+    "title": "What you need",
+    "body": "Unmute checks your computer for these. The first two are needed to sign; the other two make it work inside calls.",
+    "goal": "setup"
+  },
+  {
+    "icon": "Camera",
+    "title": "Get in the picture",
+    "body": "Sit so your head, shoulders and both hands are visible, with light on your face. Raise a hand to check that Unmute sees it.",
+    "goal": "hands"
+  },
+  {
+    "icon": "Hand",
+    "title": "Turn on Signing",
+    "body": "Use the switch below, or press {hotkey} from any app, even while Zoom or Meet is in front. The camera outline turns yellow.",
+    "goal": "signing"
+  },
+  {
+    "icon": "HandMetal",
+    "title": "Sign {sign}",
+    "body": "{note} Signs are movements, so keep it clear and steady.",
+    "goal": "gloss",
+    "sign": "hello"
+  },
+  {
+    "icon": "Volume2",
+    "title": "Lower your hands",
+    "body": "Hold your hands down for about {pause} s. Unmute turns the signs into a sentence and speaks it.",
+    "goal": "sentence"
+  },
+  {
+    "icon": "Video",
+    "title": "Share your camera with the call",
+    "body": "Your webcam works in only one app at a time, so Unmute shares it. In Meet, Zoom or Discord, open the video settings and choose {vcam} as your camera, never HD Webcam. What Unmute says also appears as captions on your video.",
+    "body_novcam": "Your webcam works in only one app at a time, so Unmute shares it through a virtual camera. Turn on Unmute camera in Settings, Camera for calls (it needs OBS Studio installed), then choose OBS Virtual Camera in Meet, Zoom or Discord.",
+    "goal": "vcam"
+  },
+  {
+    "icon": "Mic",
+    "title": "Make Unmute your microphone",
+    "body": "In the same settings, choose CABLE Output (VB-Audio Virtual Cable) as your microphone. Unmute's voice then goes straight into the call. Turn on Hear myself in Settings if you also want to hear it.",
+    "body_speaker": "Unmute is in speaker mode: the voice plays on your speakers and the call only hears it through your real mic. Install VB-CABLE and restart your computer to use Unmute as a real microphone.",
+    "goal": "cable"
+  },
+  {
+    "icon": "PartyPopper",
+    "title": "You're ready",
+    "body": "Turn on Signing, sign a sentence, and lower your hands to speak. You can replay this tutorial any time from the Sign guide.",
+    "goal": null
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "webcam",
+    "name": "Webcam",
+    "need": "required",
+    "why": "Unmute reads your signs from the camera. Any laptop or USB webcam works.",
+    "url": null
+  },
+  {
+    "id": "gemini",
+    "name": "Gemini API key",
+    "need": "required",
+    "why": "Gemini turns the signs you make into a natural English sentence. The key is free from Google AI Studio and is saved in the project's .env file.",
+    "url": "https://aistudio.google.com/apikey"
+  },
+  {
+    "id": "vbcable",
+    "name": "VB-CABLE",
+    "need": "recommended",
+    "why": "A free virtual microphone. Meet, Zoom or Discord then hear Unmute's voice directly, instead of through your speakers and real mic. Restart your computer after installing it.",
+    "url": "https://vb-audio.com/Cable/"
+  },
+  {
+    "id": "obs",
+    "name": "OBS Studio",
+    "need": "recommended",
+    "why": "Provides the OBS Virtual Camera. Your webcam works in only one app at a time, so Unmute shares it with the call through this camera, with captions of what you said.",
+    "url": "https://obsproject.com/download"
+  }
+]

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Area, AreaChart, ReferenceLine, YAxis } from 'recharts';
 import {
-  Activity, Eraser, Hand, Keyboard, MessageSquareText, Sparkles, Trash2, VolumeX, Zap,
+  Activity, Eraser, Hand, Keyboard, MessageSquareText, Sparkles, Trash2, TriangleAlert, VolumeX,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Backend, Sentence } from '@/hooks/useBackend';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChartContainer, type ChartConfig } from '@/components/ui/chart';
 import { SigningToggle } from '@/components/SigningToggle';
+import { Switch } from '@/components/ui/switch';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -78,9 +79,15 @@ export function Live({ backend }: { backend: Backend }) {
                 <CardTitle><Hand />Now signing</CardTitle>
                 <CardDescription>{signing ? 'Lower your hands to speak the sentence.' : 'Turn on Signing to begin.'}</CardDescription>
               </div>
-              <Button variant="ghost" size="sm" onClick={clearSigns} disabled={!status?.glosses.length}>
-                <Eraser />Clear
-              </Button>
+              <div className="flex items-center gap-1">
+                <Button variant="ghost" size="sm" onClick={clearSigns} disabled={!status?.glosses.length}>
+                  <Eraser />Clear
+                </Button>
+                <label className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs font-medium hover:bg-muted', (state === 'starting' || state === 'unavailable') && 'pointer-events-none opacity-50')}>
+                  {signing ? 'On' : 'Off'}
+                  <Switch checked={signing} onCheckedChange={() => toggle()} disabled={state === 'starting' || state === 'unavailable'} aria-label="Signing" />
+                </label>
+              </div>
             </CardHeader>
             <CardContent>
               <Guess backend={backend} />
@@ -227,8 +234,8 @@ function SentenceRow({ s }: { s: Sentence }) {
         <span>{s.glosses.join(' · ')}</span>
         <span aria-hidden>·</span>
         <span className="flex items-center gap-1">
-          {gemini ? <Sparkles className="size-3" /> : <Zap className="size-3" />}
-          {gemini ? 'Gemini' : 'Instant phrase'}
+          {gemini ? <Sparkles className="size-3" /> : <TriangleAlert className="size-3" />}
+          {gemini ? 'Gemini' : 'Gemini unavailable, words spoken as signed'}
         </span>
         <span aria-hidden>·</span>
         <span className="flex items-center gap-1">

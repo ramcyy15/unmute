@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight, BookOpen, Camera, CircleCheck, Hand, HandMetal, LoaderCircle, MessageSquareText, Search, Sun, VideoOff,
+  ArrowRight, BookOpen, Camera, GraduationCap, CircleCheck, Hand, HandMetal, LoaderCircle, MessageSquareText, Search, Sun, VideoOff,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Backend, GuidePhrase, GuideSign } from '@/hooks/useBackend';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SigningToggle } from '@/components/SigningToggle';
 import { cameraState } from '@/components/CameraView';
 
 // Everything on this page comes from the backend ("guide" message): the active model's signs,
-// the phrasebook entries it can sign, sign notes and example clips. Progress is live.
+// the practice sign combinations it can sign, sign notes and example clips. Gemini writes each
+// sentence when you sign it; the row then shows what Unmute said. Progress is live.
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-export function Guide({ backend }: { backend: Backend }) {
+export function Guide({ backend, onTutorial }: { backend: Backend; onTutorial: () => void }) {
   const { guide, status, settings, sentences, models, hotkey, toggle } = backend;
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -31,7 +33,7 @@ export function Guide({ backend }: { backend: Backend }) {
     if (!guide) return [];
     const q = query.trim().toLowerCase();
     const list = q
-      ? guide.phrases.filter((p) => p.said.toLowerCase().includes(q) || p.labels.some((l) => l.toLowerCase().includes(q)))
+      ? guide.phrases.filter((p) => p.labels.some((l) => l.toLowerCase().includes(q)))
       : guide.phrases;
     // Phrases that match what you are signing right now move to the top.
     const progress = (p: GuidePhrase) => (buffer.length && buffer.length <= p.labels.length && same(buffer, p.labels.slice(0, buffer.length)) ? 0 : 1);
@@ -52,11 +54,14 @@ export function Guide({ backend }: { backend: Backend }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <header>
+      <header className="flex items-start justify-between gap-4">
+        <div>
         <h1 className="text-xl font-semibold tracking-[-0.01em]">Sign guide</h1>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {guide.signs.length} signs and {guide.phrases.length} phrases for {modelName}. Turn on Signing and practise here: signs light up as Unmute sees them.
         </p>
+        </div>
+        <Button variant="outline" onClick={onTutorial}><GraduationCap />Quick tutorial</Button>
       </header>
 
       <div className="grid gap-4 min-[1100px]:grid-cols-[minmax(0,1.3fr)_minmax(340px,1fr)]">
@@ -66,14 +71,14 @@ export function Guide({ backend }: { backend: Backend }) {
             <div>
               <CardTitle><MessageSquareText />Practice sentences</CardTitle>
               <CardDescription>
-                {phrases.length} of {guide.phrases.length} · all play instantly · {sentences.length ? `${countDone(guide.phrases, sentences.map((s) => s.glosses))} done this session` : 'click a sign to see it'}
+                {phrases.length} of {guide.phrases.length} · Gemini writes the sentence · {sentences.length ? `${countDone(guide.phrases, sentences.map((s) => s.glosses))} done this session` : 'click a sign to see it'}
               </CardDescription>
             </div>
           </CardHeader>
           <div className="px-5 pt-3">
             <label className="flex h-9 items-center gap-2 rounded-md border bg-card px-3 focus-within:outline-[1.5px] focus-within:outline-ring">
               <Search className="size-4 text-muted-foreground" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search signs or sentences"
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search signs"
                      className="h-full flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground" />
             </label>
           </div>
@@ -82,7 +87,7 @@ export function Guide({ backend }: { backend: Backend }) {
               <ul className="divide-y">
                 {phrases.map((p) => {
                   const matched = buffer.length && buffer.length <= p.labels.length && same(buffer, p.labels.slice(0, buffer.length)) ? buffer.length : 0;
-                  const done = sentences.some((s) => same(s.glosses, p.labels));
+                  const said = sentences.find((s) => same(s.glosses, p.labels))?.sentence;
                   return (
                     <li key={p.signs.join()} className={cn('flex flex-wrap items-center justify-between gap-3 py-2.5', matched > 0 && '-mx-2 rounded-md bg-primary/15 px-2')}>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -93,10 +98,12 @@ export function Guide({ backend }: { backend: Backend }) {
                           </span>
                         ))}
                       </div>
-                      <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                        "{p.said}"
-                        {done && <CircleCheck className="size-4 text-foreground" aria-label="Done" />}
-                      </span>
+                      {said && (
+                        <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                          "{said}"
+                          <CircleCheck className="size-4 text-foreground" aria-label="Done" />
+                        </span>
+                      )}
                     </li>
                   );
                 })}

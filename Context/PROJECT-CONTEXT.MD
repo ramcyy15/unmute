@@ -53,7 +53,7 @@ Sign classifier (sliding window of the last ~1.5 s, several times a second)
    ↓
 Stability + Push-to-Sign + pause detection → gloss buffer (e.g. NOT HEAR)
    ↓
-Sentence: pre-written phrasebook (instant) → else Gemini free tier (3 s cutoff) → else simple fallback
+Sentence: Gemini free tier writes every sentence (5 s cutoff) → plain fallback only if Gemini is unreachable
    ↓
 Voice: edge-tts neural voice (cached on disk) → offline Windows voice if edge-tts fails
    ↓
@@ -64,7 +64,7 @@ Discord / Zoom / Google Meet
 
 1. **Computer vision:** MediaPipe Holistic extracts pose, both hands and face landmarks locally. Coordinates are converted so portrait and landscape cameras give the same numbers.
 2. **Sign recognition:** the Kaggle 1st-place model was chosen after a head-to-head test (below). Our own trained model stays available as `--model ours`.
-3. **Sentence and speech:** Gemini (`gemini-3.5-flash-lite`, free tier) smooths glosses into English. Because free-tier latency varies (1–8 s), 321 common sign combinations were pre-written once with Gemini (`backend/phrasebook.json`), and speech is prepared in the background while the user is still pausing.
+3. **Sentence and speech:** Gemini (`gemini-3.5-flash-lite`, free tier) smooths glosses into English. Every sentence is written live by Gemini. To hide its latency (usually 0.5–1 s on the free tier), the sentence and voice are prepared in the background on every new sign, so they are usually ready when the pause ends.
 4. **Audio routing:** VB-CABLE when installed, otherwise speaker mode.
 
 ## 6. Data and Models

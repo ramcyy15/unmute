@@ -1,4 +1,4 @@
-import { AudioLines, Brain, Headphones, LoaderCircle, Play, VolumeX } from 'lucide-react';
+import { AudioLines, Brain, Captions, Headphones, LoaderCircle, PictureInPicture2, Play, Video, VolumeX } from 'lucide-react';
 import type { Backend, Settings as SettingsT } from '@/hooks/useBackend';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,7 +11,7 @@ const outputToUi = (v: SettingsT['output']) => (v === 'auto' ? 'auto' : v === nu
 const outputFromUi = (v: string): SettingsT['output'] => (v === 'auto' ? 'auto' : v === 'default' ? null : Number(v));
 
 export function Settings({ backend }: { backend: Backend }) {
-  const { settings, models, voices, outputs, setSetting, previewVoice } = backend;
+  const { settings, status, models, voices, outputs, setSetting, previewVoice } = backend;
 
   return (
     <div className="flex flex-col gap-5">
@@ -77,6 +77,23 @@ export function Settings({ backend }: { backend: Backend }) {
               </Field>
               <Toggle icon={Headphones} label="Hear myself" hint="Also play the voice on my speakers." checked={settings.monitor} onChange={(v) => setSetting('monitor', v)} />
               <Toggle icon={VolumeX} label="Mute voice" hint="Show the sentence as text only." checked={settings.muted} onChange={(v) => setSetting('muted', v)} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle><Video />During calls</CardTitle>
+                <CardDescription>Your webcam works in one app at a time, so Unmute shares it with the call.</CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-5">
+              <Toggle icon={Video} label="Unmute camera" checked={settings.vcam} onChange={(v) => setSetting('vcam', v)}
+                      hint={settings.vcam
+                        ? status?.vcam ? `On. In Meet, Zoom or Discord choose "${status.vcam}" as your camera.` : status?.vcam_error ? `Not available: ${status.vcam_error}` : 'Starting…'
+                        : 'Off. The call cannot use your webcam while Unmute is open.'} />
+              <Toggle icon={PictureInPicture2} label="Mini view" hint="While you are in the call, a small window on top shows your signs and what Unmute said, so you don't need to switch back." checked={settings.overlay} onChange={(v) => setSetting('overlay', v)} />
+              <Toggle icon={Captions} label="Captions on my video" hint="Show what Unmute said at the bottom of your video for a few seconds." checked={settings.captions} onChange={(v) => setSetting('captions', v)} />
             </CardContent>
           </Card>
         </div>
