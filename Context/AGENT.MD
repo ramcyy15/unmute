@@ -116,15 +116,19 @@ Live window keys: **Space** Push-to-Sign on/off, **C** clear words, **M** mute, 
 - **Background jobs stop if VS Code updates or restarts.** Extraction and download scripts resume where they left off.
 - Commit only when the user asks; the user pushes to GitHub themselves (`origin` = github.com/ramcyy15/unmute).
 
-## 7. Status (Dec 22, 2026) and Next Steps
+## 7. Status (Dec 26, 2026) and Next Steps
 
-**Done:** dataset pipeline, our model (86.5% on unseen signers), model comparison (LSTM, Kaggle), Kaggle model integrated as default, speech pipeline with low latency, live test window, sign guide, first commit.
+**Done:**
+- Dataset pipeline; our model (86.5% on unseen signers); model comparison (LSTM, Kaggle); Kaggle model integrated as the only model in the app.
+- Gemini-only speech pipeline with low latency.
+- Electron UI per UI-DESIGN.MD: Welcome, 9-step tutorial with live setup check, Live, Sign guide, Settings, mini view.
+- VB-CABLE and OBS Studio installed; tested end to end in real Google Meet calls.
+- README, Devpost text and demo video (2:55, on YouTube) are finished. All of it is in `context/DEVPOST.md`, with the submission checklist at the end.
+
+**Code freeze for the submission:** change code only to fix a real bug the user reports.
 
 **Open / next:**
-1. User is practising live signing (first sentence: HELLO → FINE). Tune threshold/pause from their feedback.
-2. Decide on disk cleanup: `data/raw/` (28 GB) — recommendation is to delete it but keep `data/landmarks/` (128 MB) and our model.
-3. Optional hybrid: use our model for signs Kaggle lacks (HELP, WHAT, TEACHER…).
-4. Electron UI: done in React + shadcn per UI-DESIGN.MD (Welcome, Live, Sign guide, Settings; lucide icons, no emoji). Next: polish from user feedback, packaging into an .exe.
-5. VB-CABLE install for the demo video (strongly recommended).
-6. Devpost: demo video of a real call, honest-limits slide, credit PopSign (CC BY 4.0) and the Kaggle 1st-place model (MIT); document multi-agent use for the Vixentio Prize.
-7. Commit the current uncommitted work when the user asks.
+1. The user submits on Devpost before **Sun Dec 27, 12:00 PM ET**: public repo, video link, gallery images, final Submit.
+2. Disk cleanup is still undecided: `data/raw/` (28 GB). The Sign guide's example clips come from it, so ask before deleting anything.
+3. After the hackathon (not now): testing with Deaf users, continuous recognition, Filipino Sign Language, a Meet browser extension, an .exe installer, an optional hybrid with our model for signs Kaggle lacks (HELP, WHAT, TEACHER…).
+4. Commit only when the user asks.

@@ -19,7 +19,7 @@ While **Voice-to-Text** captioning tools exist for hearing people speaking to De
 **Unmute** is a desktop application that acts like a **system-wide virtual microphone** (similar to Voicemod). Instead of transforming a spoken voice into another voice, it watches the user sign through their webcam, translates the signs into natural spoken language in real time, and plays the generated voice into the call.
 
 - **With VB-CABLE installed:** the voice goes into `CABLE Input`, and any Windows app that accepts a microphone (Zoom, Discord, Google Meet, OBS, games) selects `CABLE Output` as its mic, with **zero plugins or integrations**. Unmute detects the cable automatically.
-- **Without VB-CABLE ("speaker mode", the current default on the dev laptop):** the voice plays through the speakers and the laptop's real microphone picks it up. This needs no install, but quality is lower. Installing VB-CABLE for the demo video is recommended.
+- **Without VB-CABLE ("speaker mode"):** the voice plays through the speakers and the laptop's real microphone picks it up. This needs no install, but quality is lower. (VB-CABLE is installed on the dev laptop and was used for the demo video.)
 
 ## 3. Target Users & Impact
 
@@ -89,5 +89,5 @@ Discord / Zoom / Google Meet
 
 - Focused vocabulary (~71 signs), isolated signs in sequence, not full ASL grammar or fingerspelling.
 - The Kaggle model lacks some useful signs: HELP, WHAT, TEACHER, GOOD, WORK, TIRED, TODAY, MORE, SLOW, STOP, HOW, WHEN (our model has them).
-- The team has no ASL signer; the demo is performed by hearing team members learning from dataset videos. A review by a Deaf / fluent ASL signer is recommended before submission.
+- The team has no ASL signer; the demo is performed by a hearing developer who learned the signs from dataset videos. A review by Deaf / fluent ASL signers is the first next step.
 - Gemini free tier: variable latency and may use data to improve Google's products. A paid tier would fix both.
